@@ -1,0 +1,137 @@
+"""Silver layer: clean, type, deduplicate, flag problems.
+
+Week 2. Fill in each TODO. Run `pytest tests/test_silver.py` to check.
+Each function takes a DataFrame and returns a DataFrame, so it can be
+tested with tiny hand-made data.
+"""
+
+from pyspark.sql import DataFrame
+from pyspark.sql import Window
+from pyspark.sql import functions as F
+
+VALID_CLAIM_STATUSES = ["Open", "Approved", "Rejected", "Paid"]
+
+
+def clean_claim_status(df: DataFrame) -> DataFrame:
+    """Normalise `status`: trim spaces, fix case, blank becomes null.
+
+    "  paid " -> "Paid", "approved" -> "Approved", "" -> null
+
+    TODO (week 2)
+    Hints:
+      - F.trim, F.initcap
+      - F.when(condition, value).otherwise(other)
+      - An empty string after trimming should become null, not ""
+    """
+    raise NotImplementedError("week 2: clean_claim_status")
+
+
+def parse_claim_dates(df: DataFrame) -> DataFrame:
+    """Parse claim_date and reported_date from strings to dates.
+
+    Valid format is yyyy-MM-dd. Anything else ("31/02/2026", "not a date")
+    becomes null, and a boolean column `claim_date_invalid` is True for those rows.
+
+    TODO (week 2)
+    Hints:
+      - F.to_date(col, "yyyy-MM-dd") works locally, but Databricks serverless
+        runs in ANSI mode, where a bad date raises an error instead of null.
+        Look for a "try_" function that returns null on failure instead.
+        (It must exist in PySpark 3.5 so the local tests pass too.)
+      - Invalid = the original string was not null, but the parsed date is null
+      - Parse reported_date the same way
+    """
+    raise NotImplementedError("week 2: parse_claim_dates")
+
+
+def cast_claim_amount(df: DataFrame) -> DataFrame:
+    """Cast claim_amount to decimal(12,2).
+
+    Money should not be a float: floats can't represent 0.10 exactly.
+
+    TODO (week 2)
+    Hints:
+      - F.col("claim_amount").cast("decimal(12,2)")
+      - Don't drop nulls or negatives here. Silver keeps them; the
+        quality gate in week 6 decides what happens to them.
+    """
+    raise NotImplementedError("week 2: cast_claim_amount")
+
+
+def dedupe_latest(df: DataFrame, key: str, order_col: str) -> DataFrame:
+    """Keep only the most recent row per key.
+
+    If claim CL1 appears twice, keep the row with the latest `order_col`.
+
+    TODO (week 2)
+    Hints:
+      - Window.partitionBy(key).orderBy(F.col(order_col).desc())
+      - F.row_number().over(window)
+      - Keep row number 1, then drop the helper column
+      - Why row_number and not rank? (What happens on a tie?)
+    """
+    raise NotImplementedError("week 2: dedupe_latest")
+
+
+def find_orphan_claims(claims: DataFrame, policies: DataFrame) -> DataFrame:
+    """Return claims whose policy_id does not exist in policies.
+
+    TODO (week 2)
+    Hints:
+      - One join type does exactly this. Which one returns rows from the
+        left with NO match on the right?
+      - The result should contain only the claims columns.
+    """
+    raise NotImplementedError("week 2: find_orphan_claims")
+
+
+def flag_orphans(claims: DataFrame, policies: DataFrame) -> DataFrame:
+    """Add a boolean column `is_orphan` to every claim (don't drop any).
+
+    TODO (week 2)
+    Hints:
+      - Left join claims to a distinct list of policy_ids
+      - is_orphan = the joined policy column is null
+      - Row count must stay the same as the input. Why could a join
+        increase it, and how does `distinct` prevent that?
+    """
+    raise NotImplementedError("week 2: flag_orphans")
+
+
+def build_silver_claims(raw_claims: DataFrame, policies: DataFrame) -> DataFrame:
+    """Chain the steps above into the silver claims table.
+
+    Order matters. Think about it before you write it:
+    clean status -> parse dates -> cast amount -> dedupe -> flag orphans
+
+    TODO (week 2)
+    Hint: DataFrame.transform lets you chain functions neatly:
+      df.transform(clean_claim_status).transform(parse_claim_dates) ...
+    """
+    raise NotImplementedError("week 2: build_silver_claims")
+
+
+def merge_into_silver(spark, updates: DataFrame, table_name: str, key: str) -> None:
+    """Upsert `updates` into a silver Delta table (Databricks only).
+
+    Matched on `key`: update all columns. Not matched: insert.
+    Running it twice with the same input must give the same table.
+
+    TODO (week 2)
+    Hints:
+      - from delta.tables import DeltaTable
+      - DeltaTable.forName(spark, table_name).alias("t")
+            .merge(updates.alias("s"), f"t.{key} = s.{key}")
+            .whenMatchedUpdateAll()
+            .whenNotMatchedInsertAll()
+            .execute()
+      - First run: the table doesn't exist yet. How will you create it?
+        (spark.catalog.tableExists(table_name) helps.)
+      - Dedupe `updates` BEFORE merging. MERGE fails if two source rows
+        match the same target row. Try it without deduping and read the error.
+    """
+    raise NotImplementedError("week 2: merge_into_silver")
+
+
+# Keeps imports used until you implement the functions.
+_ = (F, Window)

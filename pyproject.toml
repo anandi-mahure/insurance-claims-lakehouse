@@ -1,0 +1,9 @@
+[project]
+name = "insurance-claims-lakehouse"
+version = "0.1.0"
+description = "Insurance claims lakehouse on Databricks: medallion layers, quality gate, AI analyst"
+requires-python = ">=3.10"
+
+[tool.pytest.ini_options]
+pythonpath = ["src"]
+testpaths = ["tests"]

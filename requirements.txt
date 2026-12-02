@@ -1,0 +1,4 @@
+# Local development and tests. Databricks already has PySpark and Delta.
+pyspark==3.5.3
+faker>=25
+pytest>=8

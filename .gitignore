@@ -1,0 +1,20 @@
+# Generated data: regenerate with data_generator/generate_data.py
+data/
+*.csv
+*.json
+
+# Python
+__pycache__/
+*.pyc
+.venv/
+.pytest_cache/
+
+# Spark local output
+spark-warehouse/
+metastore_db/
+derby.log
+
+# Secrets: never commit
+.env
+*.pem
+.databrickscfg
