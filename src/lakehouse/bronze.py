@@ -39,7 +39,10 @@ def add_load_metadata(df: DataFrame) -> DataFrame:
         Its field `file_path` holds the source path: F.col("_metadata.file_path")
       - This only works on a DataFrame read straight from files.
     """
-    raise NotImplementedError("week 1: add_load_metadata")
+    return (
+        df.withColumn("_ingested_at", F.current_timestamp())
+        .withColumn("_source_file", F.col("_metadata.file_path"))
+    )
 
 
 def write_bronze(df: DataFrame, table_name: str) -> None:
