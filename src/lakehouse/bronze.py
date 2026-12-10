@@ -20,7 +20,10 @@ def read_raw(spark: SparkSession, path: str, fmt: str, schema: StructType) -> Da
       - JSON lines needs no special option
       - Do NOT use inferSchema. Why not? (Week 1, interview question 2)
     """
-    raise NotImplementedError("week 1: read_raw")
+    reader = spark.read.format(fmt).schema(schema)
+    if fmt == "csv":
+        reader = reader.option("header", True)
+    return reader.load(path)
 
 
 def add_load_metadata(df: DataFrame) -> DataFrame:
