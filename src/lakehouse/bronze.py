@@ -57,8 +57,4 @@ def write_bronze(df: DataFrame, table_name: str) -> None:
       - Which mode stops a re-run from duplicating rows?
       - table_name looks like "workspace.insurance.bronze_claims"
     """
-    raise NotImplementedError("week 1: write_bronze")
-
-
-# Keeps imports used until you implement the functions.
-_ = (F, StructType)
+    df.write.format("delta").mode("overwrite").saveAsTable(table_name)
