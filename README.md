@@ -60,16 +60,31 @@ pytest
 ### On Databricks (Free Edition)
 
 1. Workspace → Create → Git folder → paste this repo's URL.
-2. Open `notebooks/00_setup_and_generate_data` and run all.
+2. Open `notebooks/00_setup_and_generate_data` and run each cell down to, but not including, the "Week 2 only" cell.
 3. Run `notebooks/01_bronze`, then `notebooks/02_silver`.
 
 ## Results
 
 Filled in from real runs only.
 
-| Layer | Rows | Notes |
+### Bronze (Databricks Free Edition, serverless, seed 42)
+
+| Table | Rows | Matches manifest | Rows after re-run |
+| --- | --- | --- | --- |
+| `bronze_customers` | 5,059 | Yes | 5,059 |
+| `bronze_policies` | 8,291 | Yes | 8,291 |
+| `bronze_claims` | 2,946 | Yes | 2,946 |
+| `bronze_payments` | 718 | Yes | 718 |
+
+- Re-running the load leaves every count unchanged: tables are written with overwrite, so a re-run replaces data instead of appending duplicates.
+- `DESCRIBE HISTORY bronze_claims` shows version 0 and version 1, one `CREATE OR REPLACE TABLE AS SELECT` per run.
+- All 2,946 claims carry `_source_file` = `claims_full.json`.
+- Bronze keeps the 423 injected defects on purpose (for example 52 duplicate claims, 28 orphan claims, 38 null amounts). Silver is where they get fixed.
+
+### Silver
+
+| Check | Rows | Notes |
 | --- | --- | --- |
-| Bronze claims | | |
 | Silver claims | | |
 | Orphan claims flagged | | |
 | Invalid dates flagged | | |
