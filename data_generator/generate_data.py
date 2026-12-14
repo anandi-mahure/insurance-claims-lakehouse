@@ -269,8 +269,8 @@ def main() -> None:
         result = full_load(out, args.customers, args.seed)
         name = "_manifest_full.json"
 
-    (out / name).write_text(json.dumps(result, indent=2))
-    print(json.dumps(result, indent=2))
+    ((out / name).write_text(json.dumps(result, indent=2))
+    print(json.dumps(result, indent=2)))
 
 
 if __name__ == "__main__":
