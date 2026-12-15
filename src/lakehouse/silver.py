@@ -72,7 +72,7 @@ def cast_claim_amount(df: DataFrame) -> DataFrame:
       - Don't drop nulls or negatives here. Silver keeps them; the
         quality gate in week 6 decides what happens to them.
     """
-    raise NotImplementedError("week 2: cast_claim_amount")
+    return df.withColumn("claim_amount", F.col("claim_amount").cast("decimal(12,2)"))
 
 
 def dedupe_latest(df: DataFrame, key: str, order_col: str) -> DataFrame:
