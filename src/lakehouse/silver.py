@@ -44,7 +44,21 @@ def parse_claim_dates(df: DataFrame) -> DataFrame:
       - Invalid = the original string was not null, but the parsed date is null
       - Parse reported_date the same way
     """
-    raise NotImplementedError("week 2: parse_claim_dates")
+    # try_to_timestamp returns null on a bad value instead of raising
+    # under ANSI mode (Databricks serverless); to_date would raise there.
+    def parse(col):
+        return F.try_to_timestamp(F.col(col), F.lit("yyyy-MM-dd")).cast("date")
+
+    return (
+        df.withColumn("claim_date_parsed", parse("claim_date"))
+        .withColumn(
+            "claim_date_invalid",
+            F.col("claim_date").isNotNull() & F.col("claim_date_parsed").isNull(),
+        )
+        .withColumn("claim_date", F.col("claim_date_parsed"))
+        .withColumn("reported_date", parse("reported_date"))
+        .drop("claim_date_parsed")
+    )
 
 
 def cast_claim_amount(df: DataFrame) -> DataFrame:
