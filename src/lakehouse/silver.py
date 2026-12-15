@@ -23,7 +23,10 @@ def clean_claim_status(df: DataFrame) -> DataFrame:
       - F.when(condition, value).otherwise(other)
       - An empty string after trimming should become null, not ""
     """
-    raise NotImplementedError("week 2: clean_claim_status")
+    cleaned = F.initcap(F.trim(F.col("status")))
+    return df.withColumn(
+        "status", F.when(cleaned == "", None).otherwise(cleaned)
+    )
 
 
 def parse_claim_dates(df: DataFrame) -> DataFrame:
