@@ -66,6 +66,15 @@ def test_dedupe_latest_keeps_most_recent(spark):
     assert result.columns == CLAIM_COLS, "drop your helper column"
 
 
+def test_dedupe_latest_keeps_one_row_on_a_tie(spark):
+    """Two rows with the same updated_at: rank would keep both, row_number keeps one."""
+    df = claims(spark, [
+        ("CL1", "P1", "2026-01-01", "2026-01-02", "Fire", 10.0, "Open", "2026-01-02 10:00:00"),
+        ("CL1", "P1", "2026-01-01", "2026-01-02", "Fire", 10.0, "Paid", "2026-01-02 10:00:00"),
+    ])
+    assert silver.dedupe_latest(df, key="claim_id", order_col="updated_at").count() == 1
+
+
 def test_find_orphan_claims(spark):
     c = claims(spark, [
         ("CL1", "P1", "2026-01-01", "2026-01-02", "Fire", 10.0, "Open", "2026-01-02 10:00:00"),
