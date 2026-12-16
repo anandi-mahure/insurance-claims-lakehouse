@@ -87,7 +87,14 @@ def dedupe_latest(df: DataFrame, key: str, order_col: str) -> DataFrame:
       - Keep row number 1, then drop the helper column
       - Why row_number and not rank? (What happens on a tie?)
     """
-    raise NotImplementedError("week 2: dedupe_latest")
+    # row_number, not rank: on a tie rank gives both rows 1 and the
+    # duplicate survives; row_number always picks exactly one.
+    window = Window.partitionBy(key).orderBy(F.col(order_col).desc())
+    return (
+        df.withColumn("_rn", F.row_number().over(window))
+        .filter(F.col("_rn") == 1)
+        .drop("_rn")
+    )
 
 
 def find_orphan_claims(claims: DataFrame, policies: DataFrame) -> DataFrame:
