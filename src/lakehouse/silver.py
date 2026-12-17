@@ -120,7 +120,17 @@ def flag_orphans(claims: DataFrame, policies: DataFrame) -> DataFrame:
       - Row count must stay the same as the input. Why could a join
         increase it, and how does `distinct` prevent that?
     """
-    raise NotImplementedError("week 2: flag_orphans")
+    # distinct first: a policy with two versions would otherwise
+    # match each claim twice and duplicate it
+    policy_ids = policies.select(
+        F.col("policy_id"), F.lit(True).alias("_has_policy")
+    ).distinct()
+    return (
+        claims.join(policy_ids, on="policy_id", how="left")
+        .withColumn("is_orphan", F.col("_has_policy").isNull())
+        .drop("_has_policy")
+        .select(*claims.columns, "is_orphan")
+    )
 
 
 def build_silver_claims(raw_claims: DataFrame, policies: DataFrame) -> DataFrame:
