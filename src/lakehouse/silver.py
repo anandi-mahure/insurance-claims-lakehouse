@@ -143,7 +143,15 @@ def build_silver_claims(raw_claims: DataFrame, policies: DataFrame) -> DataFrame
     Hint: DataFrame.transform lets you chain functions neatly:
       df.transform(clean_claim_status).transform(parse_claim_dates) ...
     """
-    raise NotImplementedError("week 2: build_silver_claims")
+    # Dedupe after cleaning so status variants don't matter, and before
+    # the join so each claim is flagged once.
+    return (
+        raw_claims.transform(clean_claim_status)
+        .transform(parse_claim_dates)
+        .transform(cast_claim_amount)
+        .transform(lambda df: dedupe_latest(df, key="claim_id", order_col="updated_at"))
+        .transform(lambda df: flag_orphans(df, policies))
+    )
 
 
 def merge_into_silver(spark, updates: DataFrame, table_name: str, key: str) -> None:
@@ -167,6 +175,3 @@ def merge_into_silver(spark, updates: DataFrame, table_name: str, key: str) -> N
     """
     raise NotImplementedError("week 2: merge_into_silver")
 
-
-# Keeps imports used until you implement the functions.
-_ = (F, Window)
