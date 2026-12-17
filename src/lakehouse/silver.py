@@ -106,7 +106,8 @@ def find_orphan_claims(claims: DataFrame, policies: DataFrame) -> DataFrame:
         left with NO match on the right?
       - The result should contain only the claims columns.
     """
-    raise NotImplementedError("week 2: find_orphan_claims")
+    policy_ids = policies.select("policy_id").distinct()
+    return claims.join(policy_ids, on="policy_id", how="left_anti").select(claims.columns)
 
 
 def flag_orphans(claims: DataFrame, policies: DataFrame) -> DataFrame:
