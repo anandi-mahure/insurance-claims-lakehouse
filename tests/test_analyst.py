@@ -69,3 +69,15 @@ def test_every_expected_answer_is_a_valid_plan():
     for name in ("questions", "holdout"):
         for case in json.loads((folder / f"{name}.json").read_text()):
             metrics.validate({k: case[k] for k in ("metric", "filters", "group_by")})
+
+
+@pytest.mark.parametrize("plan", [
+    {"metric": ["claim_count"]},
+    {"metric": "claim_count", "group_by": ["product", "region"]},
+    {"metric": "claim_count", "filters": ["product"]},
+    {"metric": "claim_count", "filters": {"product": ["Home", "Motor"]}},
+    {"metric": "claim_count", "filters": {"year": [2025]}},
+])
+def test_odd_shapes_from_the_model_are_refused_not_crashed(plan):
+    with pytest.raises(metrics.PlanError):
+        metrics.validate(plan)
