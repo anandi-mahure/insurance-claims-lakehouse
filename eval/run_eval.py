@@ -1,4 +1,7 @@
-"""Score the analyst on a fixed set of questions with known right answers.
+"""Score the analyst on fixed sets of questions with known right answers.
+
+questions.json is the set the prompt was improved against. holdout.json was
+written before the prompt changed, so it is the score that counts.
 
 A question passes only if the metric, every filter and the grouping are all
 right. Questions the data cannot answer pass only if the analyst refuses.
@@ -16,12 +19,16 @@ sys.path.insert(0, str(Path(__file__).parents[1] / "src"))
 
 from analyst import metrics, planner  # noqa: E402
 
-QUESTIONS = json.loads((Path(__file__).parent / "questions.json").read_text())
+SETS = ("questions", "holdout")
 
 
-def score(plan_with) -> dict:
+def load(name: str) -> list[dict]:
+    return json.loads((Path(__file__).parent / f"{name}.json").read_text())
+
+
+def score(plan_with, questions: list[dict]) -> dict:
     results = []
-    for case in QUESTIONS:
+    for case in questions:
         expected = {k: case[k] for k in ("metric", "filters", "group_by")}
         try:
             got = metrics.validate(plan_with(case["question"]))
@@ -47,23 +54,26 @@ def main() -> None:
     ap.add_argument("--out", type=Path, default=Path("eval_results.json"))
     args = ap.parse_args()
 
-    scores = {"keyword rules": score(planner.keyword_plan)}
+    planners = {"keyword rules": planner.keyword_plan}
     if not args.baseline_only:
-        scores["language model"] = score(planner.llm_plan)
+        planners["language model"] = planner.llm_plan
+    scores = {name: {who: score(plan_with, load(name)) for who, plan_with in planners.items()} for name in SETS}
     args.out.write_text(json.dumps(scores, indent=2))
 
-    print("| Planner | Passed | Answerable | Correctly refused |\n| --- | --- | --- | --- |")
-    for name, s in scores.items():
-        print(f"| {name} | {s['passed']}/{s['total']} | {s['answerable'][0]}/{s['answerable'][1]} "
-              f"| {s['should_refuse'][0]}/{s['should_refuse'][1]} |")
-    for name, s in scores.items():
-        for r in s["results"]:
-            if not r["pass"]:
-                print(f"\n- {name} missed: {r['question']}\n  - expected {r['expected']}\n  - got {r['got']}")
+    print("| Question set | Planner | Passed | Answerable | Correctly refused |\n| --- | --- | --- | --- | --- |")
+    for name, by_planner in scores.items():
+        for who, s in by_planner.items():
+            print(f"| {name} | {who} | {s['passed']}/{s['total']} | {s['answerable'][0]}/{s['answerable'][1]} "
+                  f"| {s['should_refuse'][0]}/{s['should_refuse'][1]} |")
+    for name, by_planner in scores.items():
+        for who, s in by_planner.items():
+            for r in s["results"]:
+                if not r["pass"]:
+                    print(f"\n- {name}, {who} missed: {r['question']}\n  - expected {r['expected']}\n  - got {r['got']}")
 
-    final = list(scores.values())[-1]
+    final = list(scores["holdout"].values())[-1]
     if final["passed"] / final["total"] < args.min_score:
-        sys.exit(f"score is below {args.min_score:.0%}")
+        sys.exit(f"holdout score is below {args.min_score:.0%}")
 
 
 if __name__ == "__main__":
