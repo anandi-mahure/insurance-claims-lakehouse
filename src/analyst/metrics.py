@@ -49,6 +49,8 @@ def validate(plan: dict) -> dict:
 
     filters = {}
     for name, value in (plan.get("filters") or {}).items():
+        if value is None:  # models often write null for "no filter"
+            continue
         if name not in DIMENSIONS:
             raise PlanError(f"cannot filter by: {name}")
         allowed = DIMENSIONS[name][1]
