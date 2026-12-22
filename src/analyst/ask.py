@@ -1,6 +1,6 @@
 """Ask a question of the gold layer.
 
-    GITHUB_TOKEN=... python -m analyst.ask "Which product has the highest average claim?"
+    python -m analyst.ask "Which product has the highest average claim?"
 
 Every answer comes with the SQL, the number of claims behind it and the
 number the quality gate held back, so it can be checked.
