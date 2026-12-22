@@ -31,4 +31,5 @@ jobs:
           python eval/run_eval.py --min-score 0.8 | tee results.md
       - name: Publish the scores
         if: always()
-        run: [ ! -f results.md ] || cat results.md >> "$GITHUB_STEP_SUMMARY"
+        run: |
+          [ ! -f results.md ] || cat results.md >> "$GITHUB_STEP_SUMMARY"
