@@ -9,22 +9,24 @@ on:
 
 permissions:
   contents: read
-  models: read
 
 jobs:
   evaluate:
     runs-on: ubuntu-latest
+    timeout-minutes: 45
     steps:
       - uses: actions/checkout@v6
       - uses: actions/setup-python@v6
         with:
           python-version: "3.11"
+      - name: Start an open model on the runner
+        run: |
+          curl -fsSL https://ollama.com/install.sh | sh
+          ollama pull qwen2.5:7b
       - name: Score both planners
         run: |
           set -o pipefail
           python eval/run_eval.py --min-score 0.8 | tee results.md
-        env:
-          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
       - name: Publish the scores
         if: always()
         run: cat results.md >> "$GITHUB_STEP_SUMMARY"
