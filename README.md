@@ -50,7 +50,19 @@ Why claims were quarantined (a claim can fail more than one rule):
 
 - **Tests:** 46 pytest tests, including the MERGE on a real Delta table, and 21 dbt data tests.
 - **Reconciliation:** a dbt test fails the build if the gold total differs from silver.
-- **Databricks:** the bronze layer ran on Databricks Free Edition. All four tables matched the generator's row counts and did not change on a second run.
+
+### On Databricks
+
+The whole pipeline also runs as one Databricks job, from raw files to dbt gold tables ([`databricks/job.yml`](databricks/job.yml)). It runs the code on `main`, not a workspace copy. The run on 22 December 2026 took 3 minutes 25 seconds on Free Edition:
+
+| Step | Databricks | Local run, same files |
+| --- | --- | --- |
+| Silver claims after the daily MERGE | 3,002 | 3,002 |
+| Trusted | 2,887 | 2,887 |
+| Quarantined | 115 | 115 |
+| dbt models and tests passed | 30 of 30 | 30 of 30 |
+
+The job merges the daily file twice and fails if the second MERGE changes anything. These counts differ from the table above because the daily file is from a different day.
 
 ### Does the AI analyst work?
 
@@ -80,11 +92,11 @@ pytest
 
 - Without `--baseline`, the analyst uses an open model in [Ollama](https://ollama.com): run `ollama pull qwen2.5:7b` first.
 - The Delta MERGE tests are skipped by default. Set `DELTA_TESTS=1` to run them.
-- To run bronze and silver on Databricks, add this repo as a Git folder and run the notebooks in order.
+- On Databricks, create a job and paste in `databricks/job.yml`. Change the warehouse ID to your own.
 
 ## Limits
 
-- The daily job runs on GitHub Actions with local files, not on Databricks. Only bronze has been loaded there.
-- Gold is built in DuckDB, so it costs nothing to run. Moving it to a warehouse needs a different dbt profile and a check of the SQL.
+- The Databricks job is started by hand. The daily schedule runs on GitHub Actions, with local files and DuckDB, so it costs nothing.
+- The AI analyst reads the DuckDB gold tables, not the Databricks ones.
 - Each daily run starts from fresh data and adds one new day. It does not keep state between runs.
 - The data is small and synthetic. It proves the logic, not performance at scale.
