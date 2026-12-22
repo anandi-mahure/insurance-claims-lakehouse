@@ -1,0 +1,54 @@
+version: 2
+
+models:
+  - name: dim_customers
+    description: One row per customer
+    columns:
+      - name: customer_id
+        data_tests: [unique, not_null]
+  - name: dim_policies
+    description: One row per version of a policy (SCD Type 2)
+    columns:
+      - name: policy_key
+        data_tests: [unique, not_null]
+      - name: customer_id
+        data_tests:
+          - relationships:
+              arguments: {to: ref('dim_customers'), field: customer_id}
+      - name: product
+        data_tests:
+          - accepted_values:
+              arguments: {values: [Motor, Home, Health, Travel]}
+  - name: dim_dates
+    description: One row per day between the first and last claim
+    columns:
+      - name: date_day
+        data_tests: [unique, not_null]
+  - name: fct_claims
+    description: One row per claim that passed the quality gate
+    columns:
+      - name: claim_id
+        data_tests: [unique, not_null]
+      - name: policy_key
+        description: The policy version in force on the claim date
+        data_tests:
+          - not_null
+          - relationships:
+              arguments: {to: ref('dim_policies'), field: policy_key}
+      - name: claim_date
+        data_tests:
+          - relationships:
+              arguments: {to: ref('dim_dates'), field: date_day}
+      - name: claim_status
+        data_tests:
+          - accepted_values:
+              arguments: {values: [Open, Approved, Rejected, Paid]}
+      - name: claim_amount
+        data_tests: [not_null]
+  - name: claims_quarantine
+    description: Claims held back by the quality gate, with the reasons
+    columns:
+      - name: claim_id
+        data_tests: [unique, not_null]
+      - name: failed_rules
+        data_tests: [not_null]
