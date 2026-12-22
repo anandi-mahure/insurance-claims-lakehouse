@@ -16,7 +16,7 @@ select
     c.claim_status,
     c.claim_amount,
     coalesce(pay.paid_amount, 0) as paid_amount,
-    date_diff('day', c.claim_date, c.reported_date) as days_to_report,
+    {{ dbt.datediff('c.claim_date', 'c.reported_date', 'day') }} as days_to_report,
     pay.last_payment_date
 from {{ ref('stg_claims') }} as c
 left join {{ ref('dim_policies') }} as p

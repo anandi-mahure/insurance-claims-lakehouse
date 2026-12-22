@@ -4,7 +4,11 @@ with bounds as (
 ),
 
 days as (
+    {% if target.type == 'databricks' -%}
+    select explode(sequence(first_day, last_day, interval 1 day)) as day
+    {%- else -%}
     select unnest(generate_series(cast(first_day as timestamp), cast(last_day as timestamp), interval 1 day)) as day
+    {%- endif %}
     from bounds
 )
 
