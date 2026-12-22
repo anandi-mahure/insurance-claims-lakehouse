@@ -1,7 +1,10 @@
+import json
+from pathlib import Path
+
 import duckdb
 import pytest
 
-from analyst import ask, metrics
+from analyst import ask, metrics, planner
 
 
 @pytest.fixture()
@@ -48,3 +51,21 @@ def test_anything_off_the_list_is_refused(con, bad):
     with pytest.raises(metrics.PlanError):
         metrics.validate(bad)
     assert ask.answer(con, "q", lambda _: bad)["answered"] is False
+
+
+def test_null_filter_means_no_filter():
+    plan = metrics.validate({"metric": "claim_count", "filters": {"product": None}, "group_by": "year"})
+    assert plan["filters"] == {}
+
+
+def test_prompt_examples_are_not_in_the_evaluation():
+    folder = Path(__file__).parents[1] / "eval"
+    asked = {c["question"].lower() for f in ("questions", "holdout") for c in json.loads((folder / f"{f}.json").read_text())}
+    assert not asked & {question.lower() for question, _ in planner.EXAMPLES}
+
+
+def test_every_expected_answer_is_a_valid_plan():
+    folder = Path(__file__).parents[1] / "eval"
+    for name in ("questions", "holdout"):
+        for case in json.loads((folder / f"{name}.json").read_text()):
+            metrics.validate({k: case[k] for k in ("metric", "filters", "group_by")})
