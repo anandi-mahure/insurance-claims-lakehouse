@@ -40,15 +40,19 @@ def validate(plan: dict) -> dict:
     metric = plan.get("metric")
     if metric is None:
         return {"metric": None, "filters": {}, "group_by": None}
-    if metric not in METRICS:
+    # a model can send any shape of JSON, so check types before looking anything up
+    if not isinstance(metric, str) or metric not in METRICS:
         raise PlanError(f"unknown metric: {metric}")
 
     group_by = plan.get("group_by")
-    if group_by is not None and group_by not in DIMENSIONS:
+    if group_by is not None and (not isinstance(group_by, str) or group_by not in DIMENSIONS):
         raise PlanError(f"cannot group by: {group_by}")
 
+    asked = plan.get("filters") or {}
+    if not isinstance(asked, dict):
+        raise PlanError(f"filters must be an object, got {asked!r}")
     filters = {}
-    for name, value in (plan.get("filters") or {}).items():
+    for name, value in asked.items():
         if value is None:  # models often write null for "no filter"
             continue
         if name not in DIMENSIONS:
