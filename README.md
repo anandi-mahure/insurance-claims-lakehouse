@@ -1,5 +1,7 @@
 # Insurance Claims Lakehouse
 
+[![tests](https://github.com/anandi-mahure/insurance-claims-lakehouse/actions/workflows/tests.yml/badge.svg)](https://github.com/anandi-mahure/insurance-claims-lakehouse/actions/workflows/tests.yml)
+
 A claims data pipeline on Databricks that guarantees the numbers before anyone acts on them, then lets people ask questions of the trusted data.
 
 > **Status:** in progress. Weeks 1–2: bronze and silver layers.
