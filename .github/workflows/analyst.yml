@@ -22,6 +22,8 @@ jobs:
       - name: Start an open model on the runner
         run: |
           curl -fsSL https://ollama.com/install.sh | sh
+          # the service needs a moment before it accepts connections
+          timeout 60 bash -c 'until curl -sf http://localhost:11434/api/version; do sleep 1; done'
           ollama pull qwen2.5:7b
       - name: Score both planners
         run: |
@@ -29,4 +31,4 @@ jobs:
           python eval/run_eval.py --min-score 0.8 | tee results.md
       - name: Publish the scores
         if: always()
-        run: cat results.md >> "$GITHUB_STEP_SUMMARY"
+        run: [ ! -f results.md ] || cat results.md >> "$GITHUB_STEP_SUMMARY"

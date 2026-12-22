@@ -41,5 +41,6 @@ jobs:
             echo "## Run for $TODAY"
             echo '```json'
             cat data/silver/run_report.json || echo "the run stopped before the gate finished"
+            echo
             echo '```'
           } >> "$GITHUB_STEP_SUMMARY"
