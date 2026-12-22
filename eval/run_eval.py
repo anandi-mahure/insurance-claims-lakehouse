@@ -4,13 +4,12 @@ A question passes only if the metric, every filter and the grouping are all
 right. Questions the data cannot answer pass only if the analyst refuses.
 
     python eval/run_eval.py --baseline-only
-    GITHUB_TOKEN=... python eval/run_eval.py --min-score 0.8
+    python eval/run_eval.py --min-score 0.8
 """
 
 import argparse
 import json
 import sys
-import time
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).parents[1] / "src"))
@@ -20,7 +19,7 @@ from analyst import metrics, planner  # noqa: E402
 QUESTIONS = json.loads((Path(__file__).parent / "questions.json").read_text())
 
 
-def score(plan_with, pause: float = 0) -> dict:
+def score(plan_with) -> dict:
     results = []
     for case in QUESTIONS:
         expected = {k: case[k] for k in ("metric", "filters", "group_by")}
@@ -31,7 +30,6 @@ def score(plan_with, pause: float = 0) -> dict:
             got = {"metric": None, "filters": {}, "group_by": None, "note": str(error)}
         ok = all(got[k] == expected[k] for k in expected)
         results.append({"question": case["question"], "expected": expected, "got": got, "pass": ok})
-        time.sleep(pause)
     can = [r for r in results if r["expected"]["metric"]]
     cannot = [r for r in results if not r["expected"]["metric"]]
     return {
@@ -51,7 +49,7 @@ def main() -> None:
 
     scores = {"keyword rules": score(planner.keyword_plan)}
     if not args.baseline_only:
-        scores["language model"] = score(planner.llm_plan, pause=5)  # stay under the free rate limit
+        scores["language model"] = score(planner.llm_plan)
     args.out.write_text(json.dumps(scores, indent=2))
 
     print("| Planner | Passed | Answerable | Correctly refused |\n| --- | --- | --- | --- |")
