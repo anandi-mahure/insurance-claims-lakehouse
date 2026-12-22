@@ -1,0 +1,17 @@
+name: claims_gold
+version: "1.0"
+profile: claims_gold
+model-paths: ["models"]
+test-paths: ["tests"]
+target-path: "../data/dbt_target"
+clean-targets: ["../data/dbt_target"]
+
+vars:
+  silver_path: "../data/silver"
+
+models:
+  claims_gold:
+    staging:
+      +materialized: view
+    marts:
+      +materialized: table

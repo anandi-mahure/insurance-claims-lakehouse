@@ -1,0 +1,7 @@
+claims_gold:
+  target: dev
+  outputs:
+    dev:
+      type: duckdb
+      path: "../data/gold.duckdb"
+      threads: 2
