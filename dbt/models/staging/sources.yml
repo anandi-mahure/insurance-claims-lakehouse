@@ -2,12 +2,21 @@ version: 2
 
 sources:
   - name: silver
-    description: Parquet written by lakehouse.pipeline after the quality gate
+    description: >
+      Output of the quality gate. Delta tables on Databricks, Parquet files when
+      run locally with DuckDB.
+    database: "{{ 'workspace' if target.type == 'databricks' else target.database }}"
+    schema: "{{ 'insurance' if target.type == 'databricks' else 'silver' }}"
     meta:
       external_location: "read_parquet('{{ var(\"silver_path\") }}/{name}/*.parquet')"
     tables:
       - name: customers
+        identifier: "{{ 'silver_' if target.type == 'databricks' else '' }}customers"
       - name: policies
+        identifier: "{{ 'silver_' if target.type == 'databricks' else '' }}policies"
       - name: claims_trusted
+        identifier: "{{ 'silver_' if target.type == 'databricks' else '' }}claims_trusted"
       - name: claims_quarantined
+        identifier: "{{ 'silver_' if target.type == 'databricks' else '' }}claims_quarantined"
       - name: payments
+        identifier: "{{ 'silver_' if target.type == 'databricks' else '' }}payments"
