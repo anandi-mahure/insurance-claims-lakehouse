@@ -29,8 +29,17 @@ jobs:
           echo "TODAY=$(date -u +%F)" >> "$GITHUB_ENV"
           python data_generator/generate_data.py --out data/raw --seed 42
           python data_generator/generate_data.py --out data/raw --seed 42 --incremental "$(date -u +%F)"
+      - name: Start Azurite, the local Azure Storage emulator
+        run: |
+          nohup npx --yes -p azurite@3.38.0 azurite-blob --silent --skipApiVersionCheck > azurite.log 2>&1 &
+          timeout 90 bash -c 'until (echo > /dev/tcp/127.0.0.1/10000) 2>/dev/null; do sleep 1; done'
+          echo "AZURE_STORAGE_CONNECTION_STRING=UseDevelopmentStorage=true" >> "$GITHUB_ENV"
+      - name: Land the files in blob storage
+        run: |
+          PYTHONPATH=src python -m lakehouse.landing up --folder data/raw
+          PYTHONPATH=src python -m lakehouse.landing down --folder data/landed
       - name: Bronze, silver and quality gate
-        run: PYTHONPATH=src python -m lakehouse.pipeline --as-of "$TODAY"
+        run: PYTHONPATH=src python -m lakehouse.pipeline --raw data/landed --as-of "$TODAY"
       - name: Gold layer
         run: dbt build --profiles-dir .
         working-directory: dbt

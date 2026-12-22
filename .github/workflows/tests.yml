@@ -22,7 +22,12 @@ jobs:
           distribution: temurin
           java-version: "17"
       - run: pip install -r requirements.txt
-      - name: Unit tests, including the Delta MERGE
+      - name: Start Azurite, the local Azure Storage emulator
+        run: |
+          nohup npx --yes -p azurite@3.38.0 azurite-blob --silent --skipApiVersionCheck > azurite.log 2>&1 &
+          timeout 90 bash -c 'until (echo > /dev/tcp/127.0.0.1/10000) 2>/dev/null; do sleep 1; done'
+          echo "AZURE_STORAGE_CONNECTION_STRING=UseDevelopmentStorage=true" >> "$GITHUB_ENV"
+      - name: Unit tests, including the Delta MERGE and Azure landing
         run: pytest -v
         env:
           DELTA_TESTS: "1"
@@ -30,7 +35,9 @@ jobs:
         run: |
           python data_generator/generate_data.py --out data/raw --seed 42
           python data_generator/generate_data.py --out data/raw --seed 42 --incremental 2026-12-14
-          PYTHONPATH=src python -m lakehouse.pipeline --as-of 2026-12-14
+          PYTHONPATH=src python -m lakehouse.landing up --folder data/raw
+          PYTHONPATH=src python -m lakehouse.landing down --folder data/landed
+          PYTHONPATH=src python -m lakehouse.pipeline --raw data/landed --as-of 2026-12-14
       - name: Build and test the gold layer
         run: dbt build --profiles-dir .
         working-directory: dbt
