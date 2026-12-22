@@ -1,4 +1,7 @@
-# Local development and tests. Databricks already has PySpark and Delta.
+# Databricks already has PySpark and Delta. These are for local runs, tests and CI.
 pyspark==3.5.3
+delta-spark==3.2.1
 faker>=25
 pytest>=8
+dbt-core>=1.10.5,<2
+dbt-duckdb>=1.9,<2
