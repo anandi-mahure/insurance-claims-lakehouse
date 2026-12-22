@@ -1,0 +1,30 @@
+name: analyst evaluation
+
+# Scores the language model against the keyword rules on the same questions.
+on:
+  push:
+    branches: [main]
+    paths: ["src/analyst/**", "eval/**", ".github/workflows/analyst.yml"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  models: read
+
+jobs:
+  evaluate:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.11"
+      - name: Score both planners
+        run: |
+          set -o pipefail
+          python eval/run_eval.py --min-score 0.8 | tee results.md
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+      - name: Publish the scores
+        if: always()
+        run: cat results.md >> "$GITHUB_STEP_SUMMARY"

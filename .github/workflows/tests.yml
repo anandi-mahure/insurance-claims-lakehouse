@@ -5,6 +5,9 @@ on:
     branches: [main]
   pull_request:
 
+permissions:
+  contents: read
+
 jobs:
   test:
     runs-on: ubuntu-latest
@@ -19,7 +22,17 @@ jobs:
           distribution: temurin
           java-version: "17"
       - run: pip install -r requirements.txt
-      - name: Generate the synthetic data
-        run: python data_generator/generate_data.py --out data/raw --seed 42
-      - name: Run the tests
+      - name: Unit tests, including the Delta MERGE
         run: pytest -v
+        env:
+          DELTA_TESTS: "1"
+      - name: Raw files to trusted claims
+        run: |
+          python data_generator/generate_data.py --out data/raw --seed 42
+          python data_generator/generate_data.py --out data/raw --seed 42 --incremental 2026-12-14
+          PYTHONPATH=src python -m lakehouse.pipeline --as-of 2026-12-14
+      - name: Build and test the gold layer
+        run: dbt build --profiles-dir .
+        working-directory: dbt
+      - name: Score the analyst baseline
+        run: python eval/run_eval.py --baseline-only

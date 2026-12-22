@@ -1,0 +1,45 @@
+name: daily run
+
+# Every morning: a new day of claims arrives, goes through every layer, and the
+# run fails if the quality gate or a dbt test fails.
+on:
+  schedule:
+    - cron: "17 5 * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  run:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.11"
+          cache: "pip"
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: "17"
+      - run: pip install -r requirements.txt
+      - name: New files arrive
+        run: |
+          echo "TODAY=$(date -u +%F)" >> "$GITHUB_ENV"
+          python data_generator/generate_data.py --out data/raw --seed 42
+          python data_generator/generate_data.py --out data/raw --seed 42 --incremental "$(date -u +%F)"
+      - name: Bronze, silver and quality gate
+        run: PYTHONPATH=src python -m lakehouse.pipeline --as-of "$TODAY"
+      - name: Gold layer
+        run: dbt build --profiles-dir .
+        working-directory: dbt
+      - name: Write the run summary
+        if: always()
+        run: |
+          {
+            echo "## Run for $TODAY"
+            echo '```json'
+            cat data/silver/run_report.json || echo "the run stopped before the gate finished"
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
