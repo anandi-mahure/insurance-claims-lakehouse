@@ -22,8 +22,10 @@ jobs:
       - name: Start an open model on the runner
         run: |
           curl -fsSL https://ollama.com/install.sh | sh
-          # the service needs a moment before it accepts connections
-          timeout 60 bash -c 'until curl -sf http://localhost:11434/api/version; do sleep 1; done'
+          # run the server ourselves: the installed service does not always start
+          sudo systemctl stop ollama || true
+          nohup ollama serve > ollama.log 2>&1 &
+          timeout 120 bash -c 'until curl -sf http://localhost:11434/api/version; do sleep 1; done'
           ollama pull qwen2.5:7b
       - name: Score both planners
         run: |
