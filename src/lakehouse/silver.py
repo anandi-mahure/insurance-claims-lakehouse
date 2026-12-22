@@ -106,14 +106,53 @@ def build_silver_claims(raw_claims: DataFrame, policies: DataFrame) -> DataFrame
     )
 
 
-def merge_into_silver(spark, updates: DataFrame, table_name: str, key: str) -> None:
-    """Upsert `updates` into a silver Delta table (Databricks only).
+def build_silver_policies(raw_policies: DataFrame) -> DataFrame:
+    """Type the policy columns and keep every version of each policy.
 
-    Matched on `key`: update all columns. Not matched: insert.
-    Running it twice with the same input must give the same table.
-
-    Not built yet. Updates must be deduplicated first: MERGE fails if two
-    source rows match the same target row.
+    Policies change over time, so all versions stay: the gold layer needs
+    them to match a claim to the policy as it was on the claim date.
     """
-    raise NotImplementedError("merge_into_silver is not built yet")
+    return raw_policies.select(
+        "policy_id",
+        "customer_id",
+        "product",
+        F.to_date("start_date").alias("start_date"),
+        F.to_date("end_date").alias("end_date"),
+        F.col("annual_premium").cast("decimal(12,2)").alias("annual_premium"),
+        "status",
+        F.to_timestamp("updated_at").alias("updated_at"),
+    ).dropDuplicates(["policy_id", "updated_at"])
 
+
+def build_silver_customers(raw_customers: DataFrame) -> DataFrame:
+    """One row per customer. A blank email becomes null."""
+    email = F.trim(F.col("email"))
+    return dedupe_latest(
+        raw_customers.withColumn("email", F.when(email != "", email)),
+        key="customer_id",
+        order_col="created_at",
+    ).select("customer_id", "first_name", "last_name", "email", "region")
+
+
+def merge_into_silver(spark, updates: DataFrame, table_name: str, key: str,
+                      order_col: str = "updated_at") -> None:
+    """Upsert `updates` into a silver Delta table.
+
+    Running it twice with the same input gives the same table. Updates are
+    deduplicated first, because MERGE fails if two source rows match one
+    target row. An older version never overwrites a newer one, so a file that
+    arrives late cannot undo a later change.
+    """
+    from delta.tables import DeltaTable
+
+    updates = dedupe_latest(updates, key=key, order_col=order_col)
+    if not spark.catalog.tableExists(table_name):
+        updates.write.format("delta").saveAsTable(table_name)
+        return
+    (
+        DeltaTable.forName(spark, table_name).alias("t")
+        .merge(updates.alias("s"), f"t.{key} = s.{key}")
+        .whenMatchedUpdateAll(condition=f"s.{order_col} >= t.{order_col}")
+        .whenNotMatchedInsertAll()
+        .execute()
+    )
