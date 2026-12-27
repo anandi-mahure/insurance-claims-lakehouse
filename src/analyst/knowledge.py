@@ -11,7 +11,11 @@ removed ones are deleted, so the index never answers from a stale definition.
 
 import argparse
 import hashlib
+import json
+import math
+import os
 import re
+import urllib.request
 from datetime import datetime, timezone
 from pathlib import Path
 
@@ -63,6 +67,19 @@ def hashed_words(texts: list[str], dims: int = 256) -> list[list[float]]:
     return vectors
 
 
+def model_embed(texts: list[str]) -> list[list[float]]:
+    """Any OpenAI-compatible /v1/embeddings endpoint, e.g. Ollama with nomic-embed-text."""
+    url = os.environ.get("ANALYST_EMBED_URL", "http://localhost:11434/v1/embeddings")
+    body = json.dumps({"model": os.environ["ANALYST_EMBED_MODEL"], "input": texts}).encode()
+    request = urllib.request.Request(url, data=body, headers={"Content-Type": "application/json"})
+    with urllib.request.urlopen(request, timeout=300) as response:
+        return [item["embedding"] for item in json.load(response)["data"]]
+
+
+def default_embed():
+    return model_embed if os.environ.get("ANALYST_EMBED_MODEL") else hashed_words
+
+
 def _prepare(con: duckdb.DuckDBPyConnection) -> None:
     con.execute("""create table if not exists doc_index (
         doc_id varchar primary key, source varchar, text varchar,
@@ -96,6 +113,20 @@ def sync(con: duckdb.DuckDBPyConnection, docs: list[dict], embed) -> dict:
             "embedded": len(to_embed)}
 
 
+def _cosine(a: list[float], b: list[float]) -> float:
+    dot = sum(x * y for x, y in zip(a, b))
+    norm = math.sqrt(sum(x * x for x in a)) * math.sqrt(sum(y * y for y in b))
+    return dot / norm if norm else 0.0
+
+
+def search(con: duckdb.DuckDBPyConnection, query: str, embed, k: int = 3) -> list[tuple[str, float]]:
+    """The k documents closest to the query, best first."""
+    q = embed([query])[0]
+    rows = con.execute("select doc_id, embedding from doc_index").fetchall()
+    scored = sorted(((doc_id, _cosine(q, v)) for doc_id, v in rows), key=lambda r: -r[1])
+    return [(doc_id, round(score, 3)) for doc_id, score in scored[:k]]
+
+
 def main() -> None:
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("command", choices=["sync", "search"])
@@ -105,9 +136,12 @@ def main() -> None:
 
     Path(args.db).parent.mkdir(parents=True, exist_ok=True)
     con = duckdb.connect(args.db)
-    if args.command == "search":
-        raise SystemExit("search comes next")
-    print(sync(con, documents(), hashed_words))
+    embed = default_embed()
+    if args.command == "sync":
+        print(sync(con, documents(), embed))
+    else:
+        for doc_id, score in search(con, args.query or "", embed):
+            print(f"{score:.3f}  {doc_id}")
 
 
 if __name__ == "__main__":
