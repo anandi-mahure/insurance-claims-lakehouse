@@ -9,16 +9,20 @@ only that document is embedded again. Unchanged documents are skipped and
 removed ones are deleted, so the index never answers from a stale definition.
 """
 
+import argparse
 import hashlib
 import re
+from datetime import datetime, timezone
 from pathlib import Path
 
+import duckdb
 import yaml
 
 from analyst.metrics import DIMENSIONS, METRICS
 
 ROOT = Path(__file__).resolve().parents[2]
 MARTS = ROOT / "dbt" / "models" / "marts" / "marts.yml"
+DEFAULT_DB = ROOT / "data" / "knowledge.duckdb"
 
 
 def documents(marts_yml: Path = MARTS) -> list[dict]:
@@ -59,9 +63,51 @@ def hashed_words(texts: list[str], dims: int = 256) -> list[list[float]]:
     return vectors
 
 
+def _prepare(con: duckdb.DuckDBPyConnection) -> None:
+    con.execute("""create table if not exists doc_index (
+        doc_id varchar primary key, source varchar, text varchar,
+        content_hash varchar, embedding double[], embedded_at timestamp)""")
+
+
+def sync(con: duckdb.DuckDBPyConnection, docs: list[dict], embed) -> dict:
+    """Bring the index in line with docs. Embeds only new and changed documents."""
+    _prepare(con)
+    stored = dict(con.execute("select doc_id, content_hash from doc_index").fetchall())
+    current = {d["doc_id"]: d for d in docs}
+
+    new = [d for i, d in current.items() if i not in stored]
+    changed = [d for i, d in current.items() if i in stored and stored[i] != content_hash(d["text"])]
+    removed = [i for i in stored if i not in current]
+
+    to_embed = new + changed
+    if to_embed:
+        vectors = embed([d["text"] for d in to_embed])
+        now = datetime.now(timezone.utc).replace(tzinfo=None)
+        con.executemany(
+            "insert or replace into doc_index values (?, ?, ?, ?, ?, ?)",
+            [(d["doc_id"], d["source"], d["text"], content_hash(d["text"]), v, now)
+             for d, v in zip(to_embed, vectors)],
+        )
+    if removed:
+        con.executemany("delete from doc_index where doc_id = ?", [(i,) for i in removed])
+
+    return {"documents": len(current), "new": len(new), "changed": len(changed),
+            "removed": len(removed), "unchanged": len(current) - len(to_embed),
+            "embedded": len(to_embed)}
+
+
 def main() -> None:
-    for d in documents():
-        print(d["doc_id"], "|", content_hash(d["text"])[:12])
+    ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    ap.add_argument("command", choices=["sync", "search"])
+    ap.add_argument("query", nargs="?")
+    ap.add_argument("--db", default=str(DEFAULT_DB))
+    args = ap.parse_args()
+
+    Path(args.db).parent.mkdir(parents=True, exist_ok=True)
+    con = duckdb.connect(args.db)
+    if args.command == "search":
+        raise SystemExit("search comes next")
+    print(sync(con, documents(), hashed_words))
 
 
 if __name__ == "__main__":
