@@ -27,6 +27,7 @@ Azure Blob --> Bronze --> Silver --> Quality gate --> Gold (dbt) --> AI analyst
 | Quality gate | Moves bad claims to quarantine with a reason. Stops the run if more than 10% fail | [`quality_gate.py`](src/lakehouse/quality_gate.py) |
 | Gold | Star schema with policy history (SCD Type 2) | [`dbt/`](dbt) |
 | AI analyst | Turns a question into a choice of approved metrics. It never writes SQL and never produces a number itself | [`analyst/`](src/analyst) |
+| Analyst index | A search index over the dbt model docs, approved metrics and dimensions. Only documents whose content changed are embedded again | [`knowledge.py`](src/analyst/knowledge.py) |
 
 ## Results
 
@@ -78,6 +79,18 @@ The first version of the prompt scored 18 out of 30, the same as the keyword rul
 
 The scoring also found a bug: the model sometimes returns a list where one name is expected, which crashed the analyst. It now refuses, and there are tests for it.
 
+### Does the analyst search a stale definition?
+
+No. The analyst's knowledge (16 documents: 5 gold models from the dbt docs, 6 metrics, 5 dimensions) is indexed with a content hash per document. Each sync compares hashes, embeds only new and changed documents, and deletes removed ones.
+
+| Run | Embedded | Skipped |
+| --- | --- | --- |
+| First sync | 16 | 0 |
+| Same docs again | 0 | 16 |
+| One dbt description edited | 1 | 15 |
+
+CI runs the sync twice on every push and fails if the second run embeds anything. A full re-embed is the usual shortcut. It costs a model call for every document on every run, and hides the moment a definition changed.
+
 ## Run it
 
 Needs Python 3.10+ and Java 17.
@@ -88,6 +101,7 @@ python data_generator/generate_data.py --out data/raw --seed 42
 PYTHONPATH=src python -m lakehouse.pipeline --as-of 2026-12-22
 cd dbt && dbt build --profiles-dir . && cd ..
 PYTHONPATH=src python -m analyst.ask --baseline "How many claims by region?"
+PYTHONPATH=src python -m analyst.knowledge sync
 pytest
 ```
 
@@ -102,4 +116,5 @@ pytest
 - The Azure landing step is tested with Azurite, Microsoft's local storage emulator. It has not been run against a paid storage account, and the Databricks job reads from a volume instead.
 - The AI analyst reads the DuckDB gold tables, not the Databricks ones.
 - Each daily run starts from fresh data and adds one new day. It does not keep state between runs.
+- The analyst index uses a simple word-matching stand-in for an embedding model in tests and CI, so it matches shared words, not meaning. Set `ANALYST_EMBED_MODEL` to use a real model through any OpenAI-compatible endpoint.
 - The data is small and synthetic. It proves the logic, not performance at scale.
