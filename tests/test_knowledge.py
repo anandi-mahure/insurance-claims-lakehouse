@@ -65,6 +65,11 @@ def test_removed_document_leaves_the_index(con):
     assert ids == ["a", "b"]
 
 
+def test_search_returns_the_closest_document(con):
+    knowledge.sync(con, DOCS, knowledge.hashed_words)
+    assert knowledge.search(con, "how much was paid out", knowledge.hashed_words, k=1)[0][0] == "b"
+
+
 def test_documents_cover_every_gold_model_metric_and_dimension():
     ids = {d["doc_id"] for d in knowledge.documents()}
     for name in ["fct_claims", "dim_policies", "dim_customers", "dim_dates", "claims_quarantine"]:
